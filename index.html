@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Chat Puzzle Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 500px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .game-header {
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .level-indicator {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .life-bar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .life {
+            width: 20px;
+            height: 20px;
+            background-color: #ff4757;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .life.lost {
+            background-color: #555;
+        }
+
+        .chat-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 15px;
+            border-radius: 18px;
+            position: relative;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.received {
+            background-color: rgba(255, 255, 255, 0.2);
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+
+        .message.sent {
+            background-color: #3498db;
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+
+        .message.system {
+            background-color: rgba(255, 193, 7, 0.2);
+            align-self: center;
+            text-align: center;
+            font-style: italic;
+            max-width: 90%;
+        }
+
+        .choices-container {
+            padding: 15px;
+            background-color: rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .choice-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .choice-btn:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        .choice-btn.danger {
+            background-color: #e74c3c;
+        }
+
+        .choice-btn.danger:hover {
+            background-color: #c0392b;
+        }
+
+        .game-over, .level-complete {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .modal-content {
+            background-color: #2c3e50;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 15px;
+            color: #e74c3c;
+        }
+
+        .level-complete h2 {
+            color: #2ecc71;
+        }
+
+        .modal-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+
+        .modal-btn:hover {
+            background-color: #2980b9;
+        }
+
+        .sound-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 600px) {
+            .game-container {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="sound-toggle" id="soundToggle">🔊</button>
+    
+    <h1>Secret Chat Puzzle Game</h1>
+    <p>Don't message your ex while you're with a third party!</p>
+    
+    <div class="game-container">
+        <div class="game-header">
+            <div class="level-indicator">Level <span id="currentLevel">1</span>/100</div>
+            <div class="life-bar">
+                <span class="life" id="life1"></span>
+                <span class="life" id="life2"></span>
+                <span class="life" id="life3"></span>
+            </div>
+        </div>
+        
+        <div class="chat-container" id="chatContainer">
+            <!-- Messages will be added here dynamically -->
+        </div>
+        
+        <div class="choices-container" id="choicesContainer">
+            <!-- Choice buttons will be added here dynamically -->
+        </div>
+    </div>
+    
+    <div class="game-over hidden" id="gameOverModal">
+        <div class="modal-content">
+            <h2>Game Over!</h2>
+            <p>You couldn't move on from your exes.</p>
+            <p>Remember: The more exes you go back to, the more life you lose!</p>
+            <button class="modal-btn" id="restartBtn">Play Again</button>
+        </div>
+    </div>
+    
+    <div class="level-complete hidden" id="levelCompleteModal">
+        <div class="modal-content">
+            <h2>Level Complete!</h2>
+            <p>You made the right choice!</p>
+            <p>Keep moving forward and don't look back!</p>
+            <button class="modal-btn" id="nextLevelBtn">Next Level</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let currentLevel = 1;
+        let lives = 3;
+        let soundEnabled = true;
+        
+        // DOM elements
+        const chatContainer = document.getElementById('chatContainer');
+        const choicesContainer = document.getElementById('choicesContainer');
+        const currentLevelSpan = document.getElementById('currentLevel');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const levelCompleteModal = document.getElementById('levelCompleteModal');
+        const restartBtn = document.getElementById('restartBtn');
+        const nextLevelBtn = document.getElementById('nextLevelBtn');
+        const soundToggle = document.getElementById('soundToggle');
+        
+        // Sound effects using Web Audio API
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(frequency, duration, type = 'sine') {
+            if (!soundEnabled) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = type;
+            oscillator.frequency.value = frequency;
+            gainNode.gain.value = 0.2;
+            
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+        
+        function playGoodSound() {
+            playSound(523.25, 0.2); // C5
+            setTimeout(() => playSound(659.25, 0.2), 100); // E5
+            setTimeout(() => playSound(783.99, 0.3), 200); // G5
+        }
+        
+        function playBadSound() {
+            playSound(220, 0.3, 'sawtooth'); // A3
+            setTimeout(() => playSound(196, 0.5, 'sawtooth'), 150); // G3
+        }
+        
+        function playMessageSound() {
+            playSound(440, 0.1); // A4
+        }
+        
+        // Text-to-speech
+        function speak(text) {
+            if (!soundEnabled) return;
+            
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1;
+                utterance.volume = 0.7;
+                speechSynthesis.speak(utterance);
+            }
+        }
+        
+        // Game levels
+        const levels = [
+            {
+                messages: [
+                    { text: "You're in a new relationship with Third Party.", type: "system" },
+                    { text: "Your ex sent you a message: 'I miss you so much. Can we talk?'", type: "received" }
+                ],
+                choices: [
+                    { text: "Reply to your ex", action: "bad", response: "You replied to your ex while with Third Party. -1 Life", message: "I miss you too. Let's meet." },
+                    { text: "Ignore and focus on Third Party", action: "good", response: "Good choice! You're moving forward.", message: "I'm in a relationship now. Please respect that." }
+                ]
+            },
+            {
+                messages: [
+                    { text: "Third Party is planning a surprise for you.", type: "system" },
+                    { text: "Your ex texted: 'I know you're with someone, but I still love you.'", type: "received" }
+                ],
+                choices: [
+                    { text: "Tell Third Party about the message", action: "good", response: "Honesty is the best policy!", message: "My ex contacted me. I wanted you to know." },
+                    { text: "Secretly meet your ex", action: "bad", response: "You're cheating! -1 Life", message: "Let's meet in secret." }
+                ]
+            },
+            {
+                messages: [
+                    { text: "Third Party introduced you to their friends.", type: "system" },
+                    { text: "Your ex sent: 'Remember our first date? I can't forget you.'", type: "received" }
+                ],
+                choices: [
+                    { text: "Share memories with your ex", action: "bad", response: "You're living in the past! -1 Life", message: "I remember it like it was yesterday." },
+                    { text: "Block your ex", action: "good", response: "You're making progress in moving on!", message: "I've moved on. Please don't contact me anymore." }
+                ]
+            },
+            {
+                messages: [
+                    { text: "Third Party is sick and needs your care.", type: "system" },
+                    { text: "Your ex called: 'I'm in town. Can we see each other just once?'", type: "received" }
+                ],
+                choices: [
+                    { text: "Leave Third Party to meet your ex", action: "bad", response: "You abandoned your partner! -1 Life", message: "I'll be right there." },
+                    { text: "Stay with Third Party", action: "good", response: "You're prioritizing your current relationship!", message: "I can't. My partner needs me right now." }
+                ]
+            },
+            {
+                messages: [
+                    { text: "Third Party wants to take your relationship to the next level.", type: "system" },
+                    { text: "Your ex texted: 'I made a mistake. Let's start over.'", type: "received" }
+                ],
+                choices: [
+                    { text: "Give your ex another chance", action: "bad", response: "You're going back to the past! Game Over", message: "I've been waiting to hear that." },
+                    { text: "Commit to Third Party", action: "good", response: "You're ready for a new chapter!", message: "I'm happy with my current relationship." }
+                ]
+            }
+            // Add more levels up to 100 following the same pattern
+        ];
+        
+        // Generate additional levels
+        for (let i = 5; i < 100; i++) {
+            const level = {
+                messages: [
+                    { text: `Level ${i + 1}: Your relationship with Third Party is getting stronger.`, type: "system" },
+                    { text: `Your ex sent message #${i + 1}: 'I still think about us every day.'`, type: "received" }
+                ],
+                choices: [
+                    { text: "Reply to your ex", action: "bad", response: "You're still not over your ex! -1 Life", message: "I think about us too sometimes." },
+                    { text: "Focus on Third Party", action: "good", response: "You're making progress in moving on!", message: "I'm happy with my current relationship." }
+                ]
+            };
+            levels.push(level);
+        }
+        
+        // Initialize game
+        function initGame() {
+            currentLevel = 1;
+            lives = 3;
+            updateLivesDisplay();
+            loadLevel(currentLevel);
+        }
+        
+        // Load a level
+        function loadLevel(levelNumber) {
+            if (levelNumber > levels.length) {
+                // Game completed
+                showGameComplete();
+                return;
+            }
+            
+            currentLevelSpan.textContent = levelNumber;
+            chatContainer.innerHTML = '';
+            choicesContainer.innerHTML = '';
+            
+            const level = levels[levelNumber - 1];
+            
+            // Display messages
+            level.messages.forEach((msg, index) => {
+                setTimeout(() => {
+                    addMessage(msg.text, msg.type);
+                    playMessageSound();
+                    
+                    if (msg.type === "received" || msg.type === "system") {
+                        speak(msg.text);
+                    }
+                }, index * 1000);
+            });
+            
+            // Display choices after messages
+            setTimeout(() => {
+                level.choices.forEach((choice, index) => {
+                    const button = document.createElement('button');
+                    button.className = `choice-btn ${choice.action === 'bad' ? 'danger' : ''}`;
+                    button.textContent = choice.text;
+                    button.addEventListener('click', () => makeChoice(choice));
+                    choicesContainer.appendChild(button);
+                });
+            }, level.messages.length * 1000);
+        }
+        
+        // Add a message to the chat
+        function addMessage(text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = text;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // Handle player choice
+        function makeChoice(choice) {
+            choicesContainer.innerHTML = '';
+            
+            // Add player's message
+            addMessage(choice.message, "sent");
+            playMessageSound();
+            
+            // Add response
+            setTimeout(() => {
+                addMessage(choice.response, "system");
+                speak(choice.response);
+                
+                if (choice.action === "bad") {
+                    playBadSound();
+                    lives--;
+                    updateLivesDisplay();
+                    
+                    if (lives <= 0) {
+                        setTimeout(() => {
+                            showGameOver();
+                        }, 2000);
+                    } else {
+                        setTimeout(() => {
+                            loadLevel(currentLevel + 1);
+                        }, 3000);
+                    }
+                } else {
+                    playGoodSound();
+                    setTimeout(() => {
+                        showLevelComplete();
+                    }, 2000);
+                }
+            }, 1000);
+        }
+        
+        // Update lives display
+        function updateLivesDisplay() {
+            for (let i = 1; i <= 3; i++) {
+                const lifeElement = document.getElementById(`life${i}`);
+                if (i > lives) {
+                    lifeElement.classList.add('lost');
+                } else {
+                    lifeElement.classList.remove('lost');
+                }
+            }
+        }
+        
+        // Show game over modal
+        function showGameOver() {
+            gameOverModal.classList.remove('hidden');
+            speak("Game over! You couldn't move on from your exes.");
+        }
+        
+        // Show level complete modal
+        function showLevelComplete() {
+            levelCompleteModal.classList.remove('hidden');
+            speak("Level complete! You made the right choice.");
+        }
+        
+        // Show game complete modal
+        function showGameComplete() {
+            const modal = document.createElement('div');
+            modal.className = 'level-complete';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <h2>Congratulations!</h2>
+                    <p>You've completed all 100 levels!</p>
+                    <p>You've successfully moved on from your exes!</p>
+                    <button class="modal-btn" id="playAgainBtn">Play Again</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            
+            document.getElementById('playAgainBtn').addEventListener('click', () => {
+                document.body.removeChild(modal);
+                initGame();
+            });
+            
+            speak("Congratulations! You've completed all levels and successfully moved on!");
+        }
+        
+        // Event listeners
+        restartBtn.addEventListener('click', () => {
+            gameOverModal.classList.add('hidden');
+            initGame();
+        });
+        
+        nextLevelBtn.addEventListener('click', () => {
+            levelCompleteModal.classList.add('hidden');
+            loadLevel(currentLevel + 1);
+        });
+        
+        soundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+        
+        // Start the game
+        initGame();
+    </script>
+</body>
+</html>
